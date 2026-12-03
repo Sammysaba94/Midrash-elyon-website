@@ -210,6 +210,8 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offse
     var w = el('textarea'); w.name = 'wording'; w.maxLength = 600; w.placeholder = 'For example: In honor of the birth of ...  /  In memory of ...  /  For a refuah shleimah for ...';
     f.appendChild(field('Dedication wording', w, 'This will appear in our weekly newsletter and on our screens. Our team reviews every dedication before it is shown.'));
     var cw = el('label', 'sp-chk'); var anon = el('input'); anon.type = 'checkbox'; cw.appendChild(anon); cw.appendChild(el('span', '', 'Please do not show my name, only the dedication.')); var cwrap = el('div', 'sp-f'); cwrap.appendChild(cw); f.appendChild(cwrap);
+    var kw = el('label', 'sp-chk'); var have = el('input'); have.type = 'checkbox'; kw.appendChild(have); kw.appendChild(el('span', '', 'I believe I already have a ' + c.name + ' on record that I haven\u2019t used yet.')); var kwrap = el('div', 'sp-f'); kwrap.appendChild(kw); kwrap.appendChild(el('div', 'sp-hint', 'Tick this if you donated one in the past. We\u2019ll look for it under your name, and there is nothing to pay if we find it.')); f.appendChild(kwrap);
+    have.onchange = function () { go.textContent = have.checked ? 'Send my request' : 'Continue to payment'; };
     var hp = el('div', 'sp-hp'); var hpi = el('input'); hpi.type = 'text'; hpi.tabIndex = -1; hpi.autocomplete = 'off'; hpi.setAttribute('aria-hidden', 'true'); hp.appendChild(hpi); f.appendChild(hp);
     var err = el('div', 'sp-err'); err.setAttribute('role', 'alert'); var go = el('button', 'sp-btn', 'Continue to payment'); go.type = 'submit';
     var back = el('button', 'sp-link', 'Choose a different date'); back.type = 'button'; back.onclick = function () { sel = null; draw(); };
@@ -219,12 +221,12 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offse
       if (name.value.trim().length < 2) { err.textContent = 'Please enter your name.'; name.focus(); return; }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { err.textContent = 'Please enter a valid email address.'; email.focus(); return; }
       go.disabled = true; go.textContent = 'Sending…';
-      fetch(API + '/api/public/shul/sponsor/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ categoryId: sel.categoryId, date: sel.date, name: name.value, email: email.value, phone: phone.value, wording: w.value, anonymous: anon.checked, website: hpi.value }) })
+      fetch(API + '/api/public/shul/sponsor/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ categoryId: sel.categoryId, date: sel.date, name: name.value, email: email.value, phone: phone.value, wording: w.value, anonymous: anon.checked, claimsCredit: have.checked, website: hpi.value }) })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j, status: r.status }; }); })
         .then(function (res) {
-          if (!res.ok) { go.disabled = false; go.textContent = 'Continue to payment'; err.textContent = res.j.error || 'Something went wrong. Please try again.'; if (res.status === 409) { load(true); } return; }
+          if (!res.ok) { go.disabled = false; go.textContent = have.checked ? 'Send my request' : 'Continue to payment'; err.textContent = res.j.error || 'Something went wrong. Please try again.'; if (res.status === 409) { load(true); } return; }
           done(res.j);
-        }).catch(function () { go.disabled = false; go.textContent = 'Continue to payment'; err.textContent = 'We could not reach our server. Please check your connection and try again.'; });
+        }).catch(function () { go.disabled = false; go.textContent = have.checked ? 'Send my request' : 'Continue to payment'; err.textContent = 'We could not reach our server. Please check your connection and try again.'; });
     };
     box.appendChild(f); root.appendChild(box);
   }
@@ -234,6 +236,11 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offse
     var box = el('div', 'sp-done'); box.appendChild(el('h3', '', 'Thank you! Your request is in.'));
     box.appendChild(el('p', '', j.className + ' · ' + j.dateLabel));
     box.appendChild(el('div', 'sp-ref', 'Reference ' + j.ref));
+    if (j.claimsCredit) {
+      box.appendChild(el('p', '', 'You told us you already have an unused dedication of this kind. Our team will look for it in our records and, if we find it, schedule it for this date and email you. There is nothing to pay in that case. If we can\u2019t find it, we will email you about payment.'));
+      if (j.altUrl && /^https:\/\//.test(j.altUrl)) { var alt = el('a', 'sp-link', 'Prefer to pay now instead?'); alt.href = j.altUrl; alt.target = '_blank'; alt.rel = 'noopener'; box.appendChild(alt); }
+      root.appendChild(box); if (box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
+    }
     box.appendChild(el('p', '', 'One last step: complete your ' + (j.price ? '$' + j.price + ' ' : '') + 'payment. Your date is reserved once our team has received and checked the payment. We will review your dedication wording and email you when everything is confirmed.'));
     if (j.paymentUrl && /^https:\/\//.test(j.paymentUrl)) { var a = el('a', 'sp-btn', 'Pay securely'); a.href = j.paymentUrl; a.target = '_blank'; a.rel = 'noopener'; box.appendChild(a); box.appendChild(el('p', 'sp-hint', 'Opens our secure payment page in a new tab. Please mention reference ' + j.ref + ' if it asks for a note.')); }
     root.appendChild(box);
